@@ -26,11 +26,8 @@ MapEditorWidget::MapEditorWidget(QWidget *parent) : QWidget(parent)
     heightSpin->setValue(8);
     auto *catalogBar = new QHBoxLayout();
     catalogCombo = new QComboBox(this);
-    loadCatalogBtn = new QPushButton("Открыть из каталога", this);
-    loadCatalogBtn->setEnabled(false);
     catalogBar->addWidget(new QLabel("Каталог схем:", this));
     catalogBar->addWidget(catalogCombo, 1);
-    catalogBar->addWidget(loadCatalogBtn);
 
     auto *createBtn = new QPushButton("Создать сетку", this);
     topBar->addWidget(new QLabel("Название:", this));
@@ -87,10 +84,11 @@ MapEditorWidget::MapEditorWidget(QWidget *parent) : QWidget(parent)
 
     undoShortcut = new QShortcut(QKeySequence(Qt::CTRL | Qt::Key_Z), this);
     redoShortcut = new QShortcut(QKeySequence(Qt::CTRL | Qt::Key_Y), this);
-    connect(loadCatalogBtn, &QPushButton::clicked, this, &MapEditorWidget::onLoadFromCatalogClicked);
     connect(createBtn, &QPushButton::clicked, this, &MapEditorWidget::onCreateNewGrid);
     connect(toolCombo, QOverload<int>::of(&QComboBox::currentIndexChanged),
             this, &MapEditorWidget::onToolChanged);
+    connect(catalogCombo, QOverload<int>::of(&QComboBox::activated),
+            this, &MapEditorWidget::onLoadFromCatalogClicked);
     connect(approveButton, &QPushButton::clicked, this, &MapEditorWidget::onApproveClicked);
     connect(newDraftButton, &QPushButton::clicked, this, &MapEditorWidget::onCreateDraftCopyClicked);
     connect(undoShortcut, &QShortcut::activated, this, &MapEditorWidget::onUndo);
@@ -282,7 +280,6 @@ void MapEditorWidget::setCatalogMaps(const std::vector<CWarehouseMap> &maps)
                             .arg(m.getHeight());
         catalogCombo->addItem(label);
     }
-    loadCatalogBtn->setEnabled(!catalogMaps.empty());
 }
 
 void MapEditorWidget::onLoadFromCatalogClicked()
