@@ -131,9 +131,9 @@ void MainWindow::rebuildTabsForCurrentUser()
     {
         return;
     }
-
     if (activeRole->hasPermission(kPermAdmin))
     {
+        adminWidget->setCurrentUserId(currentUser.getUserId());
         adminWidget->setData(roles, users);
         adminWidget->show();
         roleTabs->addTab(adminWidget, "Администрирование пользователей (А1)");
@@ -159,23 +159,17 @@ void MainWindow::onSwitchUserClicked()
 {
     QDialog dialog(this);
     dialog.setWindowTitle("Вход в систему — W-AMR Sim (П1)");
+    dialog.setFixedSize(460, 200);
 
     auto *layout = new QVBoxLayout(&dialog);
     auto *form = new QFormLayout();
 
     auto *loginInput = new QLineEdit(&dialog);
-    loginInput->setPlaceholderText("admin / manager / operator");
+    loginInput->setPlaceholderText("Введите логин");
 
     auto *passInput = new QLineEdit(&dialog);
     passInput->setEchoMode(QLineEdit::Password);
     passInput->setPlaceholderText("Введите пароль");
-
-    auto *hintLabel = new QLabel(
-        "Тестовые учётные записи:\n"
-        "• admin / admin123 (Администратор системы)\n"
-        "• manager / manager123 (Руководитель склада)\n"
-        "• operator / operator123 (Оператор симуляции)",
-        &dialog);
 
     form->addRow("Логин:", loginInput);
     form->addRow("Пароль:", passInput);
@@ -185,7 +179,6 @@ void MainWindow::onSwitchUserClicked()
     connect(buttons, &QDialogButtonBox::rejected, &dialog, &QDialog::reject);
 
     layout->addLayout(form);
-    layout->addWidget(hintLabel);
     layout->addWidget(buttons);
 
     if (dialog.exec() != QDialog::Accepted)
@@ -221,13 +214,53 @@ void MainWindow::onSwitchUserClicked()
 
 void MainWindow::onUsersUpdated(const std::vector<CUser> &updatedUsers)
 {
-    users = updatedUsers;
-    if (dbManager.isOpen() && !dbManager.saveUsers(users))
+    std::vector<int> removedIds;
+    for (const auto &oldUser : users)
     {
-        QMessageBox::warning(this, "Ошибка сохранения в БД",
-                             "Не удалось сохранить изменения пользователей в SQLite: " +
-                                 QString::fromStdString(dbManager.getLastError()));
+        bool stillExists = false;
+        for (const auto &newUser : updatedUsers)
+        {
+            if (newUser.getUserId() == oldUser.getUserId())
+            {
+                stillExists = true;
+                break;
+            }
+        }
+        if (!stillExists)
+        {
+            removedIds.push_back(oldUser.getUserId());
+        }
     }
+
+    if (dbManager.isOpen())
+    {
+        for (int removedId : removedIds)
+        {
+            if (!dbManager.deleteUser(removedId))
+            {
+                QMessageBox::warning(
+                    this,
+                    "Ошибка удаления из БД",
+                    "Не удалось удалить пользователя (ID " + QString::number(removedId) +
+                        ") из SQLite: " + QString::fromStdString(dbManager.getLastError()));
+                users = dbManager.loadUsers();
+                adminWidget->setData(roles, users);
+                return;
+            }
+        }
+
+        if (!dbManager.saveUsers(updatedUsers))
+        {
+            QMessageBox::warning(
+                this,
+                "Ошибка сохранения в БД",
+                "Не удалось сохранить изменения пользователей в SQLite: " +
+                    QString::fromStdString(dbManager.getLastError()));
+            return;
+        }
+    }
+
+    users = updatedUsers;
 }
 
 void MainWindow::onScenarioApplied(const ScenarioProfile &profile, const CWarehouseMap &map)
