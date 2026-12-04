@@ -49,12 +49,14 @@ AdminUsersWidget::AdminUsersWidget(QWidget *parent)
     updateUserBtn = new QPushButton("Сохранить изменения", this);
     toggleBlockBtn = new QPushButton("Блокировать / Разблокировать", this);
     resetPasswordBtn = new QPushButton("Сбросить пароль", this);
+    deleteUserBtn = new QPushButton("Удалить пользователя", this);
 
     rightLayout->addWidget(formGroup);
     rightLayout->addWidget(addUserBtn);
     rightLayout->addWidget(updateUserBtn);
     rightLayout->addWidget(toggleBlockBtn);
     rightLayout->addWidget(resetPasswordBtn);
+    rightLayout->addWidget(deleteUserBtn);
     rightLayout->addStretch();
 
     mainLayout->addWidget(usersTable, 2);
@@ -70,6 +72,8 @@ AdminUsersWidget::AdminUsersWidget(QWidget *parent)
             this, &AdminUsersWidget::onToggleBlockClicked);
     connect(resetPasswordBtn, &QPushButton::clicked,
             this, &AdminUsersWidget::onResetPasswordClicked);
+    connect(deleteUserBtn, &QPushButton::clicked,
+            this, &AdminUsersWidget::onDeleteUserClicked);
 }
 
 void AdminUsersWidget::setData(const std::vector<CRole> &roleList, const std::vector<CUser> &userList)
@@ -262,5 +266,78 @@ void AdminUsersWidget::onResetPasswordClicked()
     passwordEdit->clear();
     QMessageBox::information(this, "Пароль обновлён",
                              "Пароль для выбранной учётной записи успешно сброшен.");
+    emit usersChanged(users);
+}
+
+void AdminUsersWidget::setCurrentUserId(int userId)
+{
+    currentUserId = userId;
+}
+
+void AdminUsersWidget::onDeleteUserClicked()
+{
+    int idx = selectedUserIndex();
+    if (idx < 0 || idx >= static_cast<int>(users.size()))
+    {
+        QMessageBox::information(this, "Выбор пользователя",
+                                 "Выберите пользователя в таблице для удаления.");
+        return;
+    }
+
+    const CUser &target = users[idx];
+
+    if (currentUserId != -1 && target.getUserId() == currentUserId)
+    {
+        QMessageBox::warning(this, "Удаление запрещено",
+                             "Нельзя удалить учётную запись текущего авторизованного администратора.");
+        return;
+    }
+
+    // Роль администратора имеет roleId == 1 (с маской доступа 1)
+    constexpr int kAdminRoleId = 1;
+    if (target.roleId == kAdminRoleId && !target.getIsBlocked())
+    {
+        int activeAdmins = 0;
+        for (const auto &u : users)
+        {
+            if (u.roleId == kAdminRoleId && !u.getIsBlocked())
+            {
+                ++activeAdmins;
+            }
+        }
+        if (activeAdmins <= 1)
+        {
+            QMessageBox::warning(this, "Удаление запрещено",
+                                 "В системе должен оставаться хотя бы один активный администратор.");
+            return;
+        }
+    }
+
+    const QString message =
+        QString("Вы действительно хотите удалить пользователя «%1» (логин: %2, ID: %3)?\n"
+                "Это действие нельзя отменить.")
+            .arg(QString::fromStdString(target.fullName))
+            .arg(QString::fromStdString(target.getLogin()))
+            .arg(target.getUserId());
+
+    const QMessageBox::StandardButton answer = QMessageBox::question(
+        this,
+        "Подтверждение удаления",
+        message,
+        QMessageBox::Yes | QMessageBox::No,
+        QMessageBox::No);
+
+    if (answer != QMessageBox::Yes)
+    {
+        return;
+    }
+
+    users.erase(users.begin() + idx);
+    fullNameEdit->clear();
+    loginEdit->clear();
+    passwordEdit->clear();
+    blockedCheck->setChecked(false);
+
+    refreshUsersTable();
     emit usersChanged(users);
 }

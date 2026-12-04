@@ -506,3 +506,34 @@ std::vector<SimulationReportRecord> CDatabaseManager::loadSimulationReports()
     sqlite3_finalize(stmt);
     return result;
 }
+
+bool CDatabaseManager::deleteUser(int userId)
+{
+    if (db == nullptr)
+    {
+        lastError = "База данных не открыта";
+        return false;
+    }
+
+    const char *sql = "DELETE FROM users WHERE user_id = ?1;";
+    sqlite3_stmt *stmt = nullptr;
+
+    if (sqlite3_prepare_v2(db, sql, -1, &stmt, nullptr) != SQLITE_OK)
+    {
+        lastError = sqlite3_errmsg(db);
+        return false;
+    }
+
+    sqlite3_bind_int(stmt, 1, userId);
+
+    const int rc = sqlite3_step(stmt);
+    if (rc != SQLITE_DONE)
+    {
+        lastError = sqlite3_errmsg(db);
+        sqlite3_finalize(stmt);
+        return false;
+    }
+
+    sqlite3_finalize(stmt);
+    return sqlite3_changes(db) > 0;
+}

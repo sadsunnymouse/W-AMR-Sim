@@ -31,10 +31,12 @@ private:
     QPushButton *updateUserBtn;
     QPushButton *toggleBlockBtn;
     QPushButton *resetPasswordBtn;
+    QPushButton *deleteUserBtn;
 
     void refreshRolesCombo();
     void refreshUsersTable();
     int selectedUserIndex() const;
+    int currentUserId = -1;
 
 signals:
     void usersChanged(const std::vector<CUser> &updatedUsers);
@@ -45,12 +47,14 @@ private slots:
     void onUpdateUserClicked();
     void onToggleBlockClicked();
     void onResetPasswordClicked();
+    void onDeleteUserClicked();
 
 public:
     explicit AdminUsersWidget(QWidget *parent = nullptr);
 
     void setData(const std::vector<CRole> &roleList, const std::vector<CUser> &userList);
     const std::vector<CUser> &getUsers() const;
+    void setCurrentUserId(int userId);
 };
 
 #endif

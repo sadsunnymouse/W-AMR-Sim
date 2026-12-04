@@ -48,6 +48,7 @@ public:
     std::vector<CRole> loadRoles();
     std::vector<CUser> loadUsers();
     bool saveUsers(const std::vector<CUser> &users);
+    bool deleteUser(int userId);
 
     std::vector<CWarehouseMap> loadMaps();
     int saveMap(const CWarehouseMap &map);
